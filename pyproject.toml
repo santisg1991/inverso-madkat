@@ -1,0 +1,28 @@
+[project]
+name = "inverso-mcp-server"
+version = "0.3.0"
+description = "Servidor MCP de solo lectura para la base SQL Server 'inverso' (local por stdio o remoto por HTTP)"
+requires-python = ">=3.10"
+dependencies = [
+    "mcp[cli]>=1.13.0,<2",
+    "pymssql>=2.3.0",
+    "python-dotenv>=1.0.1",
+    "uvicorn>=0.30",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "httpx>=0.27"]
+
+[project.scripts]
+inverso-mcp = "inverso_mcp_server.server:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["inverso_mcp_server"]
+package-dir = { "" = "src" }
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]

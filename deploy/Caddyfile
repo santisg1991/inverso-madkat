@@ -1,0 +1,9 @@
+{$DOMAIN} {
+	encode gzip
+	reverse_proxy 127.0.0.1:8000 {
+		# Respuestas largas de consultas: no cortar antes que SQL Server.
+		transport http {
+			read_timeout 120s
+		}
+	}
+}

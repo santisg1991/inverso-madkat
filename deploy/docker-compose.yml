@@ -1,0 +1,52 @@
+# Despliegue en una VM en la nube (GCP, AWS, Hetzner, DigitalOcean...).
+#
+#   zerotier : une la VM a la red "Inverso_AI" para alcanzar SQL Server en GS_IEP.
+#   mcp      : el servidor MCP (HTTP en :8000), dentro de la red de zerotier.
+#   caddy    : HTTPS automático (Let's Encrypt) delante del MCP.
+#
+# Los tres comparten la pila de red del contenedor "zerotier", así el MCP ve la
+# IP 192.168.193.176 y Caddy llega al MCP por 127.0.0.1:8000.
+
+services:
+  zerotier:
+    image: zerotier/zerotier:latest
+    command: ["${ZEROTIER_NETWORK_ID:-AF415E486F8C2DAB}"]
+    restart: unless-stopped
+    cap_add: [NET_ADMIN, SYS_ADMIN]
+    devices: ["/dev/net/tun:/dev/net/tun"]
+    volumes:
+      # Guarda la identidad del nodo: tras autorizarlo una vez en el panel,
+      # sigue autorizado aunque se reinicie o recree el contenedor.
+      - ./zerotier-data:/var/lib/zerotier-one
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+
+  mcp:
+    build: ..
+    image: inverso-mcp:latest
+    restart: unless-stopped
+    network_mode: "service:zerotier"
+    depends_on: [zerotier]
+    env_file: ../.env
+    environment:
+      MCP_TRANSPORT: http
+      MCP_HOST: 127.0.0.1
+      MCP_PORT: "8000"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    network_mode: "service:zerotier"
+    depends_on: [mcp]
+    environment:
+      DOMAIN: ${DOMAIN:?Define DOMAIN en deploy/.env (p. ej. 34-1-2-3.sslip.io)}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  caddy-data:
+  caddy-config:

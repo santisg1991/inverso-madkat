@@ -32,6 +32,15 @@ SQLSERVER_DATABASE = _require("SQLSERVER_DATABASE")
 SQLSERVER_MAX_ROWS = int(os.environ.get("SQLSERVER_MAX_ROWS", "200"))
 SQLSERVER_QUERY_TIMEOUT = int(os.environ.get("SQLSERVER_QUERY_TIMEOUT", "60"))
 
+# --- Modo de acceso ----------------------------------------------------------
+# "readonly" (por defecto): solo consultas SELECT.
+# "admin": además expone execute_sql, que puede modificar la base (DML/DDL/EXEC).
+#          Úsalo con una cuenta con permisos de escritura.
+MCP_ACCESS_MODE = os.environ.get("MCP_ACCESS_MODE", "readonly").strip().lower()
+# Tabla donde se registra cada cambio confirmado por execute_sql (en la misma
+# transacción). Vacío = no auditar.
+MCP_AUDIT_TABLE = os.environ.get("MCP_AUDIT_TABLE", "dbo.Auditoria_Cambios_Manuales").strip()
+
 # --- Transporte MCP ----------------------------------------------------------
 # "stdio" (local, como antes) o "http" (servidor remoto, Streamable HTTP).
 MCP_TRANSPORT = os.environ.get("MCP_TRANSPORT", "stdio").strip().lower()

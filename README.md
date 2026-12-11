@@ -27,7 +27,26 @@ VM en la nube ── Caddy (TLS) ── MCP (:8000) ── ZeroTier ──► GS
   y el apilado de varias sentencias. Devuelve `row_count`, `truncated` y `rows`;
   el máximo de filas lo acota `SQLSERVER_MAX_ROWS` (200 por defecto).
 
-Cada conexión termina siempre con `ROLLBACK` (nunca se confirma nada).
+Estas cinco nunca confirman nada (cada conexión termina con `ROLLBACK`).
+
+### Modo administración (`MCP_ACCESS_MODE=admin`)
+
+Con la cuenta `inverso_admin` (`db_owner` de `inverso`) se añade:
+
+- `execute_sql(sql, descripcion, tabla_afectada="(varias)", confirmar=false, max_rows=None)`
+  — cualquier T-SQL: `INSERT/UPDATE/DELETE/MERGE`, `CREATE OR ALTER PROCEDURE`,
+  `EXEC sp_calcular_fact_movimientos ...`, etc. Admite varios lotes separados por `GO`.
+  - `confirmar=false` (por defecto): **simulación**. Ejecuta todo, devuelve filas
+    afectadas y resultados, y hace `ROLLBACK`.
+  - `confirmar=true`: aplica con `COMMIT` y deja un registro en
+    `dbo.Auditoria_Cambios_Manuales` (tabla, tipo de cambio, descripción, filas y
+    el SQL completo en `DETALLE_JSON`) **en la misma transacción**: si la auditoría
+    falla, no se aplica nada.
+  - Cualquier error hace `ROLLBACK` de todo el lote.
+
+Es el mismo patrón que usabas a mano (p. ej. `fix_articulo_4701.py`: comprobar
+conteos, aplicar en una transacción y auditar). Con `MCP_ACCESS_MODE=readonly`
+la herramienta no existe y el servidor queda como el MCP anterior.
 
 ## Qué cambia respecto a la versión anterior
 
@@ -36,6 +55,7 @@ Cada conexión termina siempre con `ROLLBACK` (nunca se confirma nada).
 | Transporte | `stdio` | `stdio` **o** Streamable HTTP (`MCP_TRANSPORT=http`) |
 | Dónde corre | cada PC, con `.venv` e `instalar.ps1` | una VM con Docker Compose |
 | ZeroTier | instalado en cada PC | solo en la VM (contenedor `zerotier`) |
+| Escritura | no | `execute_sql` en modo admin (simulación + auditoría) |
 | Seguridad extra | — | token obligatorio, HTTPS, `/healthz` |
 | Concurrencia | 1 cliente | consultas en hilos, servidor sin estado |
 
@@ -57,8 +77,9 @@ Hetzner CX22, DigitalOcean 1 GB… cualquiera vale) con los puertos **80** y
    cp .env.example .env && cp deploy/.env.example deploy/.env
    ```
 
-   - En `.env`: usuario/contraseña de SQL Server (los mismos del `.env` del
-     MCP anterior) y un `MCP_AUTH_TOKEN` nuevo:
+   - En `.env`: `SQLSERVER_USER=inverso_admin` y su contraseña (la de tu gestor
+     de contraseñas / `prompt_mcp_laptop_personal.txt`), `MCP_ACCESS_MODE=admin`
+     y un `MCP_AUTH_TOKEN` nuevo:
 
      ```bash
      python3 -c "import secrets; print(secrets.token_urlsafe(32))"
@@ -131,10 +152,11 @@ pip install -e ".[dev]" && pytest
 ## Seguridad
 
 - `.env` y `deploy/.env` contienen secretos: están en `.gitignore`, no los subas.
-- La validación de SQL es una capa adicional; lo correcto es que la cuenta de
-  SQL Server tenga **solo permiso de lectura** (`db_datareader`). La cuenta que
-  usaba el MCP anterior es `inverso_admin`: conviene crear una cuenta de solo
-  lectura para el servidor en la nube, ya que queda expuesto a Internet.
-- No se migró el script `mantenimiento/fix_articulo_4701.py` (una corrección
-  puntual con `UPDATE` sobre `Dim_Articulos`/`Fact_Movimientos`): este servidor
-  es de solo lectura a propósito.
+- En modo `admin` el token da control total sobre la base de producción
+  (`db_owner`): guárdalo como una contraseña y cámbialo si se filtra. Si alguna
+  vez quieres compartir el conector con otra persona, levanta para ella una
+  instancia aparte en `readonly`.
+- En modo `readonly` la validación de SQL es una capa adicional; lo ideal es usar
+  una cuenta con solo `db_datareader`.
+- `fix_articulo_4701.py` no se migró como script: ese tipo de corrección ahora se
+  hace con `execute_sql` (simular → revisar → `confirmar=true`).

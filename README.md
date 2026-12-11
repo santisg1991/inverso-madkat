@@ -63,6 +63,24 @@ La lógica de las herramientas y el filtro de SQL (`sql_guard.py`) son los mismo
 
 ## Despliegue en la nube
 
+### Opción rápida: Google Cloud (gratis) + script
+
+1. En <https://console.cloud.google.com/compute/instancesAdd> crea una VM:
+   **e2-micro**, región **us-east1 / us-central1 / us-west1** (entra en el nivel
+   gratuito), disco **Debian 12** de 30 GB estándar, y en *Firewall* marca
+   **Permitir tráfico HTTP** y **Permitir tráfico HTTPS**.
+2. Pulsa **SSH** junto a la VM y pega:
+
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/santisg1991/inverso-madkat/claude/focused-bell-qgmaer/deploy/instalar-vm.sh | sudo bash
+   ```
+
+   Te pide la contraseña de `inverso_admin`, muestra el nodo ZeroTier de la VM
+   (autorízalo en el panel) y, cuando llega a SQL Server, imprime la URL del
+   conector para Claude.
+
+### Opción manual (cualquier proveedor)
+
 Necesitas una VM Linux pequeña con Docker (GCP e2-small, AWS t3.small,
 Hetzner CX22, DigitalOcean 1 GB… cualquiera vale) con los puertos **80** y
 **443** abiertos. Cloud Run / Lambda no sirven: ZeroTier necesita `/dev/net/tun`.
